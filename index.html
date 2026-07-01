@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Golf Match Wheel</title>
+<style>
+  :root{
+    --text:#EDEDF5;
+    --muted:#8E8EA8;
+    --ink:#0B0B0F;
+    --accent:#B6FF3C;
+    --accent-deep:#7BB520;
+    --card:#15151f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh; background:#000; color:var(--text);
+    font-family:"Helvetica Neue",Arial,sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    padding:22px 16px 48px;
+  }
+
+  .toggle{
+    display:inline-flex; background:rgba(255,255,255,.08);
+    border-radius:26px; padding:5px; gap:3px; margin-bottom:18px;
+  }
+  .tg{
+    border:none; cursor:pointer; background:transparent; color:var(--muted);
+    font-family:inherit; font-size:13px; font-weight:700; letter-spacing:.04em;
+    padding:9px 22px; border-radius:22px; transition:color .15s, background .15s;
+  }
+  .tg.active{ background:var(--accent); color:var(--ink); box-shadow:0 0 16px var(--accent); }
+
+  header{ text-align:center; margin-bottom:6px; }
+  .eyebrow{
+    letter-spacing:.44em; text-transform:uppercase; font-size:11px; font-weight:700;
+    color:var(--accent); margin:0 0 8px; padding-left:.44em;
+    text-shadow:0 0 10px var(--accent);
+  }
+  h1{
+    margin:0; font-size:clamp(28px,7vw,44px); font-weight:800; letter-spacing:.01em;
+    line-height:1; color:#fff; text-shadow:0 0 12px var(--accent), 0 0 28px var(--accent);
+  }
+
+  .legend{
+    display:flex; gap:16px; justify-content:center; flex-wrap:wrap;
+    margin:16px 0 4px; font-size:12px; letter-spacing:.03em;
+  }
+  .legend span{ display:inline-flex; align-items:center; gap:7px; color:#cdcde0; }
+  .legend i{ width:12px; height:12px; border-radius:3px; display:inline-block; }
+
+  .stage{ position:relative; width:min(92vw,460px); aspect-ratio:1; margin:20px auto 6px; }
+  .pointer{
+    position:absolute; top:-6px; left:50%; transform:translateX(-50%);
+    width:0; height:0; z-index:6;
+    border-left:16px solid transparent; border-right:16px solid transparent;
+    border-top:30px solid var(--accent);
+    filter:drop-shadow(0 0 8px var(--accent));
+  }
+  .pointer::after{
+    content:""; position:absolute; top:-30px; left:-7px;
+    width:14px; height:14px; border-radius:50%;
+    background:var(--accent); box-shadow:0 0 10px var(--accent);
+  }
+  .wheel-wrap{
+    position:absolute; inset:0; border-radius:50%; padding:13px;
+    background:radial-gradient(circle at 50% 50%, #1a1a26, #0a0a10);
+    box-shadow:0 0 34px var(--accent), inset 0 0 0 3px var(--accent);
+  }
+  svg#wheel{
+    display:block; width:100%; height:100%; border-radius:50%;
+    transition:transform 5s cubic-bezier(.16,.84,.28,1);
+    filter:drop-shadow(0 0 10px var(--accent));
+  }
+  .seg-label{ font-family:"Helvetica Neue",Arial,sans-serif; font-weight:700; fill:var(--ink); }
+  .hub{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:22%; height:22%; border-radius:50%; z-index:5;
+    background:radial-gradient(circle at 38% 32%,#ffffff,var(--accent) 55%,var(--accent-deep));
+    box-shadow:0 0 20px var(--accent), inset 0 0 0 3px rgba(255,255,255,.35);
+    display:flex; align-items:center; justify-content:center;
+    color:var(--ink); font-weight:800; font-size:clamp(11px,3vw,15px);
+    text-align:center; line-height:1; letter-spacing:.04em;
+    cursor:pointer; user-select:none; border:none;
+  }
+  .hub:active{ transform:translate(-50%,-50%) scale(.95); }
+  .hub.spinning{ cursor:default; }
+
+  .spin-btn{
+    margin-top:24px; font-weight:800; letter-spacing:.16em; text-transform:uppercase;
+    font-size:14px; color:var(--ink); background:var(--accent);
+    border:none; border-radius:40px; padding:15px 46px; cursor:pointer;
+    box-shadow:0 0 22px var(--accent), 0 6px 0 var(--accent-deep);
+    transition:transform .08s, box-shadow .08s;
+  }
+  .spin-btn:active{ transform:translateY(4px); box-shadow:0 0 22px var(--accent), 0 2px 0 var(--accent-deep); }
+  .spin-btn:disabled{ opacity:.45; cursor:default; }
+
+  .overlay{
+    position:fixed; inset:0; background:rgba(4,4,8,.8);
+    display:flex; align-items:center; justify-content:center; padding:24px;
+    opacity:0; pointer-events:none; transition:opacity .3s; z-index:20; backdrop-filter:blur(4px);
+  }
+  .overlay.show{ opacity:1; pointer-events:auto; }
+  .card{
+    width:min(90vw,380px); background:var(--card); color:var(--text);
+    border-radius:20px; padding:34px 28px 30px; text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.7); position:relative;
+    transform:scale(.85) translateY(10px); transition:transform .32s cubic-bezier(.2,1.2,.35,1);
+    border-top:8px solid var(--accent);
+  }
+  .overlay.show .card{ transform:scale(1) translateY(0); }
+  .close-x{
+    position:absolute; top:12px; right:12px; width:34px; height:34px; border-radius:50%;
+    border:none; cursor:pointer; background:rgba(255,255,255,.08); color:var(--text);
+    font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center;
+    transition:background .15s;
+  }
+  .close-x:hover{ background:rgba(255,255,255,.16); }
+  .close-x:active{ transform:scale(.92); }
+  .card .cat{ font-size:12px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; margin:0 0 4px; }
+  .card .emoji{ font-size:52px; line-height:1; margin:4px 0 10px; }
+  .card .verdict{ font-size:12px; color:var(--muted); letter-spacing:.2em; text-transform:uppercase; margin:0 0 14px; }
+  .card .penalty{ font-size:23px; font-weight:800; line-height:1.25; margin:0; color:#fff; }
+
+  @media(prefers-reduced-motion:reduce){ svg#wheel{ transition:transform 1.2s ease-out; } }
+</style>
+</head>
+<body>
+  <div class="toggle">
+    <button class="tg active" id="tgPen">Penalty</button>
+    <button class="tg" id="tgRew">Reward</button>
+  </div>
+
+  <header>
+    <p class="eyebrow" id="eyebrow">Loser's Wheel</p>
+    <h1 id="title">The Penalty Box</h1>
+  </header>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="stage">
+    <div class="pointer"></div>
+    <div class="wheel-wrap">
+      <svg id="wheel" viewBox="0 0 500 500" aria-label="Wheel"></svg>
+    </div>
+    <button class="hub" id="hub" aria-label="Spin the wheel">SPIN</button>
+  </div>
+
+  <button class="spin-btn" id="spinBtn">Spin the Wheel</button>
+
+  <div class="overlay" id="overlay">
+    <div class="card" id="card">
+      <button class="close-x" id="closeBtn" aria-label="Close">&#10005;</button>
+      <p class="cat" id="cardCat"></p>
+      <div class="emoji" id="cardEmoji"></div>
+      <p class="verdict" id="cardVerdict">Your penalty</p>
+      <p class="penalty" id="cardPenalty"></p>
+    </div>
+  </div>
+
+<script>
+const WHEELS = {
+  penalty:{
+    eyebrow:"Loser's Wheel", title:"The Penalty Box", btn:"Spin the Wheel", verdict:"Your penalty",
+    accent:"#B6FF3C", accentDeep:"#7BB520",
+    colors:{ money:["#B6FF3C","#9BE22E"], phys:["#FF3DAE","#E62E9A"], treat:["#2EE6E6","#22CFCF"] },
+    catname:{ money:"Money", phys:"Physical", treat:"Treat" },
+    legend:[["money","Money"],["phys","Physical"],["treat","Treat"]],
+    segments:[
+      {cat:"money",emoji:"💰",label:"10 kr",       text:"Pay 10 kr to the winner"},
+      {cat:"money",emoji:"💰",label:"20 kr",       text:"Pay 20 kr to the winner"},
+      {cat:"money",emoji:"💰",label:"30 kr",       text:"Pay 30 kr to the winner"},
+      {cat:"phys", emoji:"💪",label:"20 sit-ups",  text:"20 sit-ups"},
+      {cat:"phys", emoji:"💪",label:"20 push-ups", text:"20 push-ups"},
+      {cat:"phys", emoji:"💪",label:"20 burpees",  text:"20 burpees"},
+      {cat:"phys", emoji:"💪",label:"20 squats",   text:"20 squats"},
+      {cat:"phys", emoji:"💪",label:"30s plank",   text:"30-second plank"},
+      {cat:"treat",emoji:"🍔",label:"ice cream",   text:"Buy the winner an ice cream"},
+      {cat:"treat",emoji:"🍔",label:"cheeseburger",text:"Buy the winner a cheeseburger"},
+    ]
+  },
+  reward:{
+    eyebrow:"Winner's Wheel", title:"The Trophy Wheel", btn:"Spin to Win", verdict:"Your reward",
+    accent:"#FFD23C", accentDeep:"#C79A1E",
+    colors:{ money:["#FFD23C","#F0C22E"], prize:["#C77DFF","#B45FF0"], treat:["#39E27E","#2ECF70"] },
+    catname:{ money:"Money", prize:"Prize", treat:"Big Treat" },
+    legend:[["money","Money"],["prize","Prize"],["treat","Big Treat"]],
+    segments:[
+      {cat:"money",emoji:"💰",label:"50 kr",      text:"Win 50 kr"},
+      {cat:"money",emoji:"💰",label:"100 kr",     text:"Win 100 kr"},
+      {cat:"money",emoji:"💰",label:"200 kr",     text:"Win 200 kr"},
+      {cat:"money",emoji:"💰",label:"500 kr",     text:"Win 500 kr — jackpot"},
+      {cat:"prize",emoji:"🎁",label:"movie night",text:"Choose movie night + stay up 30 min late"},
+      {cat:"treat",emoji:"🍔",label:"Big Mac",    text:"McDonald's Big Mac meal"},
+      {cat:"treat",emoji:"🍔",label:"Happy Meal", text:"McDonald's Happy Meal"},
+      {cat:"treat",emoji:"🍔",label:"IKEA meal",  text:"IKEA meal + ice cream"},
+      {cat:"treat",emoji:"🍔",label:"pizza",      text:"Pizza night, your choice"},
+      {cat:"treat",emoji:"🍔",label:"cinema",     text:"Cinema trip with popcorn"},
+    ]
+  }
+};
+
+const CX=250, CY=250, R=245;
+const wheel = document.getElementById("wheel");
+const hub = document.getElementById("hub");
+const spinBtn = document.getElementById("spinBtn");
+const overlay = document.getElementById("overlay");
+const legendEl = document.getElementById("legend");
+
+let cur, ORDERED, N, SEG;
+let spinning = false, currentRot = 0;
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function buildOrder(segments){
+  const buckets = {};
+  segments.forEach(s=>{ (buckets[s.cat]=buckets[s.cat]||[]).push(s); });
+  Object.values(buckets).forEach(shuffle);
+  const out = []; let last = null;
+  while(out.length < segments.length){
+    let cats = Object.keys(buckets).filter(k=>buckets[k].length>0);
+    let choices = cats.filter(k=>k!==last);
+    if(choices.length===0) choices = cats;
+    const max = Math.max(...choices.map(k=>buckets[k].length));
+    const top = choices.filter(k=>buckets[k].length===max);
+    const pick = top[Math.floor(Math.random()*top.length)];
+    out.push(buckets[pick].pop()); last = pick;
+  }
+  const n = out.length;
+  for(let pass=0; pass<n; pass++){
+    let clean = true;
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n; if(out[i].cat!==out[j].cat) continue;
+      const jn=(j+1)%n;
+      for(let k=0;k<n;k++){
+        if(k===i||k===j) continue;
+        const kp=(k-1+n)%n, kn=(k+1)%n;
+        if(out[k].cat!==out[i].cat && out[jn].cat!==out[k].cat &&
+           out[kp].cat!==out[j].cat && out[kn].cat!==out[j].cat){
+          [out[j],out[k]]=[out[k],out[j]]; clean=false; break;
+        }
+      }
+    }
+    if(clean) break;
+  }
+  return out;
+}
+
+function polar(cx, cy, r, deg){ const a=(deg-90)*Math.PI/180; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; }
+
+function renderWheel(){
+  let svg = "";
+  ORDERED.forEach((s,i)=>{
+    const start=i*SEG, end=(i+1)*SEG;
+    const [x1,y1]=polar(CX,CY,R,start), [x2,y2]=polar(CX,CY,R,end);
+    const shade = cur.colors[s.cat][i % 2];
+    svg += `<path d="M${CX},${CY} L${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 0 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${shade}" stroke="#000" stroke-width="2"/>`;
+    const mid=start+SEG/2, flip=(mid>90&&mid<270), rot=flip?90:-90, py=-(R*0.60), ey=-(R*0.90);
+    svg += `<g transform="translate(${CX},${CY}) rotate(${mid})">
+        <text class="seg-label" x="0" y="${py.toFixed(1)}" text-anchor="middle" transform="rotate(${rot} 0 ${py.toFixed(1)})" font-size="13">${s.label}</text>
+        <text x="0" y="${ey.toFixed(1)}" text-anchor="middle" font-size="15">${s.emoji}</text>
+      </g>`;
+  });
+  svg += `<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${cur.accent}" stroke-width="3"/>`;
+  wheel.innerHTML = svg;
+}
+
+function renderLegend(){
+  legendEl.innerHTML = cur.legend.map(([cat,name])=>
+    `<span><i style="background:${cur.colors[cat][0]};box-shadow:0 0 8px ${cur.colors[cat][0]}"></i>${name}</span>`
+  ).join("");
+}
+
+function setMode(mode){
+  if(spinning) return;
+  cur = WHEELS[mode];
+  N = cur.segments.length; SEG = 360/N;
+  document.documentElement.style.setProperty("--accent", cur.accent);
+  document.documentElement.style.setProperty("--accent-deep", cur.accentDeep);
+  document.getElementById("eyebrow").textContent = cur.eyebrow;
+  document.getElementById("title").textContent = cur.title;
+  document.getElementById("cardVerdict").textContent = cur.verdict;
+  spinBtn.textContent = cur.btn;
+  document.getElementById("tgPen").classList.toggle("active", mode==="penalty");
+  document.getElementById("tgRew").classList.toggle("active", mode==="reward");
+  ORDERED = buildOrder(cur.segments);
+  renderWheel();
+  renderLegend();
+  wheel.style.transition = "none";
+  currentRot = 0;
+  wheel.style.transform = "rotate(0deg)";
+  void wheel.offsetWidth;
+  wheel.style.transition = "";
+}
+
+const SPIN_MS = 5000;
+function spin(){
+  if(spinning) return;
+  spinning = true;
+  hub.classList.add("spinning");
+  spinBtn.disabled = true;
+
+  const idx = Math.floor(Math.random()*N);
+  const target = idx*SEG + SEG/2;
+  const spins = 5 + Math.floor(Math.random()*3);
+  const base = currentRot - (currentRot % 360);
+  currentRot = base + spins*360 + (360 - target);
+  wheel.style.transform = `rotate(${currentRot}deg)`;
+
+  let settled = false;
+  const finish = ()=>{
+    if(settled) return;
+    settled = true;
+    wheel.removeEventListener("transitionend", finish);
+    clearTimeout(fallback);
+    showResult(idx);
+  };
+  const fallback = setTimeout(finish, SPIN_MS + 500);
+  wheel.addEventListener("transitionend", finish);
+}
+
+function showResult(idx){
+  const s = ORDERED[idx];
+  const col = cur.colors[s.cat][0];
+  const cCat = document.getElementById("cardCat");
+  cCat.textContent = cur.catname[s.cat];
+  cCat.style.color = col;
+  cCat.style.textShadow = "0 0 12px " + col;
+  document.getElementById("cardEmoji").textContent = s.emoji;
+  document.getElementById("cardPenalty").textContent = s.text;
+  const card = document.getElementById("card");
+  card.style.borderTopColor = col;
+  card.style.boxShadow = "0 24px 60px rgba(0,0,0,.7), 0 0 40px " + col + "40";
+  overlay.classList.add("show");
+}
+
+function closeResult(){
+  overlay.classList.remove("show");
+  spinning = false;
+  hub.classList.remove("spinning");
+  spinBtn.disabled = false;
+}
+
+hub.addEventListener("click", spin);
+spinBtn.addEventListener("click", spin);
+document.getElementById("tgPen").addEventListener("click", ()=>setMode("penalty"));
+document.getElementById("tgRew").addEventListener("click", ()=>setMode("reward"));
+document.getElementById("closeBtn").addEventListener("click", closeResult);
+overlay.addEventListener("click", e=>{ if(e.target===overlay) closeResult(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && overlay.classList.contains("show")) closeResult(); });
+
+setMode("penalty");
+</script>
+</body>
+</html>
